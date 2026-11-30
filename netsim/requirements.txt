@@ -4,4 +4,4 @@ Flask-RESTful==0.3.10
 flask-cors==6.0.5
 Flask-SocketIO==5.7.2
 thrift==0.25.0
-packaging==26.3
+packaging==26.4
