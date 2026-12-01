@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 — 2026-12-01
+
+### Dependencies
+
+* Bump the python group across 1 directory with 2 updates (#26)
+* Bump nginx from 1.31.8-alpine to 1.31.9-alpine in /docker/frontend in the docker group across 1 directory (#27)
+* Bump actions/create-github-app-token from 2 to 3 (#28)
+* Bump the frontend group in /frontend with 3 updates (#29)
+* Bump @testing-library/jest-dom from 7.0.1 to 8.0.0 in /frontend (#30)
+* Bump the python group across 2 directories with 3 updates (#31)
+* Bump nginx from 1.31.9-alpine to 1.31.10-alpine in /docker/frontend in the docker group across 1 directory (#32)
+* Bump the frontend group in /frontend with 6 updates (#33)
+
 ## 1.3.0 — 2026-11-20
 
 ### Dependencies
