@@ -137,17 +137,22 @@ afterward. [Native tests](../tests/tofino/README.md) cover the optional Tofino s
 
 ## Release automation
 
-PR merges to `main` trigger a release after CI passes: version increment,
-version/`latest` images, changelog notes and a deployment archive. Direct pushes
-do not release. Configure `DOCKER_USERNAME`/`DOCKER_PASSWORD` and allow the workflow
+Each push to `main` queues CI and publication together. After a merged PR passes
+CI, the workflow tags its tested source with the next patch version, publishes
+versioned and `latest` images, and uploads a deployment archive. If another PR
+has already merged, the workflow carries the version and released notes onto
+`main` while keeping the later changes out of the tag. When there are no pending
+notes, the PR title and number supply the changelog entry. Direct pushes
+run CI without publishing a release. Configure `DOCKER_USERNAME`/`DOCKER_PASSWORD` and allow the workflow
 to push version commits/tags. Optional Tofino images have a separate
 [publication workflow](../docker/tofino/README.md).
 
 Dependabot proposes weekly version updates against the `nightly` branch. Each
 update is merged into `nightly` once its full CI run passes. On the 1st of every
 month, a workflow merges `main` into `nightly` and opens a `nightly` → `main` pull
-request. Merging it releases a minor version (other PRs release a patch version)
-with the included Dependabot updates in the changelog. Security updates target
+request. CI records merged updates under `Unreleased` in `CHANGELOG.md` on
+`nightly`, including individual package versions for grouped updates. Merging
+the PR publishes a patch release, just like other PRs into `main`. Security updates target
 `main` directly and are reviewed by hand.
 
 Merging workflow-file changes (GitHub Actions updates, or syncing `main` changes to

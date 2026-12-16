@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+* CI records individual dependency versions on `nightly` and publishes a patch release after a pull request merges into `main` and passes CI.
+
+### Fixed
+
+* Queued releases keep each tag tied to the merge that passed CI. Empty release notes now fall back to the PR title and number.
+* Switch logs show the requested tail even for short files and files without a final newline. Refresh stops when the viewer closes, and paused views no longer show another switch’s output.
+* The topology drag test now uses pointer events that support pointer capture in jsdom.
+
+### Dependencies
+
+* Bump `grpcio` from 1.85.4 to 1.86.0 (#36)
+* Bump `grpcio-tools` from 1.85.4 to 1.86.0 (#36)
+* Bump `actions/setup-node` from 7.1.0 to 7.2.0 (#37)
+* Bump `@playwright/test` from 1.65.1 to 1.65.2 (#38)
+* Bump `axios` from 1.21.1 to 1.22.0 (#39)
+* Bump `@testing-library/user-event` from 14.6.13 to 14.6.14 (#39)
+* Bump `@vitejs/plugin-react` from 6.3.0 to 6.3.1 (#39)
+* Bump `eslint` from 10.15.0 to 10.16.0 (#39)
+* Bump `globals` from 17.14.0 to 17.15.0 (#39)
+* Bump `vite` from 8.4.0 to 8.4.1 (#39)
+* Bump `protobuf` from 7.36.2 to 7.37.0 (#40)
+* Bump `@playwright/test` from 1.65.2 to 1.66.0 (#41)
+* Update `@testing-library/user-event` from 14.6.14 to 14.6.15, `jsdom` from 31.0.1 to 31.3.0 and `vite` from 8.4.1 to 8.4.4 (includes #42).
+* Update `eslint` from 10.16.0 to 10.17.0, `minimatch` from 11.0.3 to 11.0.13 and `dompurify` from 3.4.17 to 3.5.1.
+* Refresh `engine.io-client` to 6.6.9, `ws` to 8.23.2 and `semver` to 6.3.2.
+* Update `grpcio` and `grpcio-tools` from 1.86.0 to 1.86.1 and `Flask-SocketIO` from 5.7.2 to 5.7.3.
+
 ## 1.4.1 — 2026-12-01
 
 ## 1.4.0 — 2026-12-01

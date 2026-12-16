@@ -2,15 +2,16 @@ name: Test and build UniCorn-P4
 
 on:
   push:
-    branches: [main, dev, nightly, nightly-registers-runtime-ui]
+    branches: [dev, nightly, nightly-registers-runtime-ui]
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: unicorn-${{ github.workflow }}-${{ github.ref }}
+  group: unicorn-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -39,7 +40,7 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -55,7 +56,7 @@ jobs:
     needs: [python, frontend]
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           cache: npm

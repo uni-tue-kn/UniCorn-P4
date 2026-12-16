@@ -22,6 +22,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write
     env:
       HAS_APP: ${{ secrets.RELEASE_APP_ID != '' }}
       HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
@@ -52,6 +53,10 @@ jobs:
           # modified"), so retry while the PR is still open at the tested commit.
           for attempt in 1 2 3 4 5; do
             if gh pr merge "$pr" -R "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA"; then
+              # A merge with GITHUB_TOKEN does not fire the nightly push workflow.
+              if [[ "$HAS_APP" != true ]]; then
+                gh workflow run dependabot-changelog.yml -R "$GITHUB_REPOSITORY" --ref nightly
+              fi
               exit 0
             fi
             sleep $((attempt * 15))

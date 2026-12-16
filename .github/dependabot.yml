@@ -1,6 +1,6 @@
 # Version updates land on `nightly`. Passing updates are merged there by
 # dependabot-automerge.yml, and nightly-release.yml proposes them to `main`
-# once a month, where the merge publishes a minor release.
+# once a month, where the merge publishes a patch release.
 # (Security updates always target the default branch and are reviewed manually.)
 version: 2
 

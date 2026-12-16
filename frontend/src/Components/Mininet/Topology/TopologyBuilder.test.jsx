@@ -493,17 +493,18 @@ describe('topology builder', () => {
     expect(axios.post).not.toHaveBeenCalled();
   });
 
-  it('keeps the canvas transform stable throughout the first node drag', () => {
+  it('keeps the canvas transform stable throughout the first node drag', async () => {
+    const user = userEvent.setup();
     context.loadedTopology = { hosts: ['h1'], switches: { s1: {} }, links: [], layout: { h1: { x: 100, y: 100 }, s1: { x: 300, y: 100 } }, file_name: '/topologies/live.json' };
     render(<TopologyBuilder />);
     const canvas = screen.getByRole('group', { name: 'Topology canvas' }), host = screen.getByRole('button', { name: 'Select host h1' });
     canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: screen.queryByRole('region', { name: 'Node properties' }) ? 520 : 800, height: 400 });
-    fireEvent(host, new MouseEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 }));
+    await user.pointer({ keys: '[MouseLeft>]', target: host, coords: { clientX: 100, clientY: 100 } });
     expect(screen.queryByRole('region', { name: 'Node properties' })).not.toBeInTheDocument();
-    fireEvent(canvas, new MouseEvent('pointermove', { bubbles: true, clientX: 140, clientY: 120 }));
+    await user.pointer({ target: canvas, coords: { clientX: 140, clientY: 120 } });
     expect(host).toHaveAttribute('transform', 'translate(140,120)');
     expect(screen.queryByRole('region', { name: 'Node properties' })).not.toBeInTheDocument();
-    fireEvent(canvas, new MouseEvent('pointerup', { bubbles: true, clientX: 140, clientY: 120 }));
+    await user.pointer({ keys: '[/MouseLeft]', target: canvas, coords: { clientX: 140, clientY: 120 } });
     expect(screen.getByRole('region', { name: 'Node properties' })).toBeVisible();
     expect(host).toHaveAttribute('transform', 'translate(140,120)');
     expect(axios.post).not.toHaveBeenCalled();
