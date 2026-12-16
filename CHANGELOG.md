@@ -8,6 +8,8 @@
 
 ### Fixed
 
+* Queued releases keep each tag tied to the merge that passed CI. Empty release notes now fall back to the PR title and number.
+* Switch logs show the requested tail even for short files and files without a final newline. Refresh stops when the viewer closes, and paused views no longer show another switch’s output.
 * The topology drag test now uses pointer events that support pointer capture in jsdom.
 
 ### Dependencies

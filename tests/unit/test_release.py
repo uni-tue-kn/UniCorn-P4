@@ -435,3 +435,94 @@ def test_dependabot_security_update_merged_directly_into_main(repo, tmp_path):
     notes = release_notes((repo / 'CHANGELOG.md').read_text(), '1.2.0')
     assert '* New capabilities.' in notes
     assert '* Bump ws from 8.21.3 to 8.23.2 (#43)' in notes
+
+
+def test_queued_merges_publish_distinct_tested_trees_and_keep_newer_main(repo, tmp_path_factory):
+    from scripts.reserve_release import reserve
+
+    first = git(repo, 'rev-parse', 'HEAD')
+    path = repo / 'CHANGELOG.md'
+    path.write_text(path.read_text().replace('* New capabilities.', '* New capabilities.\n* Second change.'))
+    write(repo, 'second.txt', 'second')
+    second = commit(repo, 'Second merge')
+    package = repo / 'frontend/package.json'
+    package.write_text(package.read_text().replace('19.3.1', '19.4.0'))
+    third = commit(repo, 'Third merge')
+    remote = tmp_path_factory.mktemp('origin')
+    git(repo, 'init', '--bare', str(remote))
+    git(repo, 'remote', 'add', 'origin', str(remote))
+    git(repo, 'push', 'origin', 'main')
+
+    for index, tested in enumerate([first, second, third]):
+        git(repo, 'switch', '--detach', tested)
+        result = prepare(repo, tested, commit=True, queued=True, fallback=f'* Merge {index} (#{index + 1})')
+        tag = f'v1.2.{index}'
+        assert result['tag'] == tag
+        reserve(repo, result['commit'], tag)
+        assert git(repo, 'rev-parse', 'HEAD') == result['commit']
+        assert git(repo, 'rev-parse', f'{tag}^') == tested
+        assert git(repo, 'merge-base', tag, 'origin/main') == result['commit']
+        assert git(repo, 'show', 'origin/main:VERSION') == tag[1:]
+        assert '19.4.0' in git(repo, 'show', 'origin/main:frontend/package.json')
+        assert ('19.4.0' in package.read_text()) == (index == 2)
+        assert (repo / 'second.txt').exists() == (index > 0)
+        if index == 0:
+            assert 'Second change' not in path.read_text()
+            assert '## Unreleased' in git(repo, 'show', 'origin/main:CHANGELOG.md')
+
+    text = git(repo, 'show', 'origin/main:CHANGELOG.md')
+    assert release_notes(text, '1.2.0') == '### Added\n\n* New capabilities.\n'
+    assert release_notes(text, '1.2.1') == '### Added\n\n* Second change.\n'
+    assert release_notes(text, '1.2.2') == '### Changed\n\n* Merge 2 (#3)\n'
+    assert 'Unreleased' not in text
+    git(repo, 'switch', '--detach', second)
+    retry = prepare(repo, second, commit=True, queued=True)
+    assert retry['tag'] == 'v1.2.1' and retry['reserve_needed'] == 'false'
+
+
+def test_main_pr_title_fills_empty_release_notes(repo, tmp_path):
+    prepare(repo, git(repo, 'rev-parse', 'HEAD'), commit=True)
+    write(repo, 'fix.txt', 'fix')
+    tested = commit(repo, 'Fix')
+    metadata = tmp_path / 'prs.json'
+    metadata.write_text(json.dumps([[{
+        'merged_at': '2026-12-01T00:00:00Z', 'merge_commit_sha': tested,
+        'base': {'ref': 'main', 'repo': {'full_name': 'owner/repo'}},
+        'title': 'Fix the log viewer', 'number': 44,
+    }]]))
+    subprocess.run([sys.executable, str(ROOT / 'scripts/release_version.py'), '--repo', str(repo),
+                    '--tested-sha', tested, '--merged-prs', str(metadata), '--repository', 'owner/repo',
+                    '--queued', '--commit'], check=True, capture_output=True)
+    notes = release_notes((repo / 'CHANGELOG.md').read_text(), '1.2.1')
+    assert notes == '### Changed\n\n* Fix the log viewer (#44)\n'
+
+
+def test_release_retries_if_main_moves_during_atomic_push(repo, tmp_path_factory, monkeypatch):
+    from scripts.reserve_release import reserve
+
+    tested = git(repo, 'rev-parse', 'HEAD')
+    remote = tmp_path_factory.mktemp('origin')
+    git(repo, 'init', '--bare', str(remote))
+    git(repo, 'remote', 'add', 'origin', str(remote))
+    git(repo, 'push', 'origin', 'main')
+    write(repo, 'later.txt', 'from a concurrent merge')
+    later = commit(repo, 'Merge while reserving')
+    git(repo, 'switch', '--detach', tested)
+    result = prepare(repo, tested, commit=True, queued=True)
+    run = subprocess.run
+    attempts = []
+
+    def advance_main(args, **kwargs):
+        if 'push' in args and '--atomic' in args:
+            attempts.append(args)
+            if len(attempts) == 1:
+                git(repo, 'push', 'origin', f'{later}:refs/heads/main')
+        return run(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, 'run', advance_main)
+    reserve(repo, result['commit'], result['tag'])
+    assert len(attempts) == 2
+    assert git(repo, 'show', 'origin/main:later.txt') == 'from a concurrent merge'
+    assert git(repo, 'rev-parse', 'HEAD') == result['commit']
+    assert not (repo / 'later.txt').exists()
+    assert git(remote, 'rev-parse', result['tag']) == result['commit']

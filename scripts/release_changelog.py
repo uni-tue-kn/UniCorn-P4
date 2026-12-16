@@ -74,6 +74,42 @@ def add_unreleased_entries(text, section, entries):
     return text[:body] + content + text[end:]
 
 
+def carry_releases(text, published):
+    """Include releases made while this source was queued, retaining newer notes."""
+    current = sections(text)
+    start = current[0][0] if current else len(text)
+    pending = ''
+    end = start
+    if current and re.match(r'^\[?Unreleased\]?(?=\s|$)', current[0][3], re.I):
+        _, body, end, _ = current[0]
+        pending = text[body:end]
+
+    missing = []
+    for left, _, right, title in sections(published):
+        match = re.match(r'^\[?v?(\d+\.\d+\.\d+)\]?(?=\s|$)', title)
+        if not match or any(version_section(item[3], match[1]) for item in current):
+            break
+        missing.append(published[left:right].strip())
+    if not missing:
+        return text
+
+    # Later merges can append notes to the same Unreleased section.
+    released = set('\n'.join(missing).splitlines())
+    remaining = []
+    heading = None
+    for line in pending.splitlines():
+        if line.startswith('### '):
+            heading = line
+        elif line.strip() and line not in released:
+            if heading:
+                remaining.extend(['', heading, ''])
+                heading = None
+            remaining.append(line)
+    if remaining:
+        missing.insert(0, '## Unreleased\n\n' + '\n'.join(remaining).strip())
+    return text[:start].rstrip() + '\n\n' + '\n\n'.join(missing) + '\n\n' + text[end:]
+
+
 def dependency_bullets(pr):
     """Expand grouped Dependabot updates, falling back to the title for other formats."""
     changes = re.findall(r"^Updates `([@a-zA-Z0-9_./-]+)` from ([^\s`]+) to ([^\s`]+)\r?$",

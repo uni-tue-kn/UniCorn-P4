@@ -2,15 +2,16 @@ name: Test and build UniCorn-P4
 
 on:
   push:
-    branches: [main, dev, nightly, nightly-registers-runtime-ui]
+    branches: [dev, nightly, nightly-registers-runtime-ui]
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: unicorn-${{ github.workflow }}-${{ github.ref }}
+  group: unicorn-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

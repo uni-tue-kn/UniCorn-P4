@@ -137,9 +137,13 @@ afterward. [Native tests](../tests/tofino/README.md) cover the optional Tofino s
 
 ## Release automation
 
-PR merges to `main` trigger a release after CI passes: version increment,
-version/`latest` images, changelog notes and a deployment archive. Direct pushes
-do not release. Configure `DOCKER_USERNAME`/`DOCKER_PASSWORD` and allow the workflow
+Each push to `main` queues CI and publication together. After a merged PR passes
+CI, the workflow tags its tested source with the next patch version, publishes
+versioned and `latest` images, and uploads a deployment archive. If another PR
+has already merged, the workflow carries the version and released notes onto
+`main` while keeping the later changes out of the tag. When there are no pending
+notes, the PR title and number supply the changelog entry. Direct pushes
+run CI without publishing a release. Configure `DOCKER_USERNAME`/`DOCKER_PASSWORD` and allow the workflow
 to push version commits/tags. Optional Tofino images have a separate
 [publication workflow](../docker/tofino/README.md).
 
