@@ -9,7 +9,7 @@ import tarfile
 import pytest
 
 from scripts.package_release import package
-from scripts.release_version import eligible_merge, git, next_version, prepare, release_bump
+from scripts.release_version import eligible_merge, git, next_version, prepare
 from scripts.release_changelog import add_unreleased_entries, dependency_entries, release_notes
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -174,19 +174,7 @@ def test_commit_association_accepts_squash_and_excludes_direct_pushes():
     assert not eligible_merge([merged], 'fork/repo', sha)
 
 
-def test_only_nightly_promotions_from_this_repository_are_minor_releases():
-    sha = 'a' * 40
-    merged = {'merged_at': '2026-12-01T00:00:00Z', 'merge_commit_sha': sha,
-              'base': {'ref': 'main', 'repo': {'full_name': 'owner/repo'}},
-              'head': {'ref': 'nightly', 'repo': {'full_name': 'owner/repo'}}}
-    assert release_bump([[merged]], 'owner/repo', sha) == 'minor'
-    assert release_bump([dict(merged, head={'ref': 'feature', 'repo': {'full_name': 'owner/repo'}})], 'owner/repo', sha) == 'patch'
-    assert release_bump([dict(merged, head={'ref': 'nightly', 'repo': {'full_name': 'fork/repo'}})], 'owner/repo', sha) == 'patch'
-    assert release_bump([dict(merged, head={'ref': 'nightly', 'repo': None})], 'owner/repo', sha) == 'patch'
-    assert release_bump([dict(merged, merge_commit_sha='b' * 40)], 'owner/repo', sha) == 'patch'
-
-
-def test_real_cli_releases_nightly_promotion_as_minor_with_dependency_notes(repo, tmp_path):
+def test_real_cli_releases_nightly_promotion_as_patch_with_dependency_notes(repo, tmp_path):
     first = prepare(repo, git(repo, 'rev-parse', 'HEAD'), commit=True)
     write(repo, 'frontend/package.json', (repo / 'frontend/package.json').read_text().replace('19.3.1', '19.4.0'))
     tested = commit(repo, 'Bump react from 19.3.1 to 19.4.0 in /frontend (#7)')
@@ -204,9 +192,9 @@ def test_real_cli_releases_nightly_promotion_as_minor_with_dependency_notes(repo
                     '--dependency-prs', str(dependency_prs), '--promoted-commits', str(promoted),
                     '--commit', '--output', str(output)], check=True, capture_output=True)
     assert first['version'] == '1.2.0'
-    assert 'version=1.3.0' in output.read_text() and 'bump=minor' in output.read_text()
-    assert git(repo, 'rev-parse', 'v1.3.0') == git(repo, 'rev-parse', 'HEAD')
-    assert release_notes((repo / 'CHANGELOG.md').read_text(), '1.3.0') == \
+    assert 'version=1.2.1' in output.read_text() and 'bump=patch' in output.read_text()
+    assert git(repo, 'rev-parse', 'v1.2.1') == git(repo, 'rev-parse', 'HEAD')
+    assert release_notes((repo / 'CHANGELOG.md').read_text(), '1.2.1') == \
         '### Dependencies\n\n* Bump react from 19.3.1 to 19.4.0 in /frontend (#7)\n'
 
 
@@ -410,3 +398,40 @@ def test_optional_tofino_sources_and_documentation_are_packaged_without_bmv2_com
         assert 'UniCorn-P4/docs/tofino.md' in names
         assert 'UniCorn-P4/docker/tofino/README.md' not in names
         assert 'UniCorn-P4/tests/tofino/README.md' not in names
+
+
+def test_nightly_changelog_records_grouped_versions_once(tmp_path):
+    changelog = tmp_path / 'CHANGELOG.md'
+    changelog.write_text('# Changelog\n\n## 1.0.0\n')
+    prs = tmp_path / 'prs.json'
+    prs.write_text(json.dumps([{'number': 42, 'title': 'Bump the frontend group',
+        'body': 'Updates `@testing-library/user-event` from 14.6.14 to 14.6.15\r\n'
+                '<details>Release notes</details>\nUpdates `vite` from 8.4.1 to 8.4.2',
+        'mergeCommit': {'oid': 'a' * 40}}]))
+    promoted = tmp_path / 'promoted.txt'
+    promoted.write_text('a' * 40 + '\n')
+    for _ in range(2):
+        subprocess.run([sys.executable, str(ROOT / 'scripts/release_changelog.py'),
+                        '--changelog', str(changelog), '--dependency-prs', str(prs),
+                        '--promoted-commits', str(promoted)], check=True)
+    assert changelog.read_text() == (
+        '# Changelog\n\n## Unreleased\n\n### Dependencies\n\n'
+        '* Bump `@testing-library/user-event` from 14.6.14 to 14.6.15 (#42)\n'
+        '* Bump `vite` from 8.4.1 to 8.4.2 (#42)\n\n## 1.0.0\n')
+
+
+def test_dependabot_security_update_merged_directly_into_main(repo, tmp_path):
+    tested = git(repo, 'rev-parse', 'HEAD')
+    metadata = tmp_path / 'prs.json'
+    metadata.write_text(json.dumps([[{
+        'merged_at': '2026-12-01T00:00:00Z', 'merge_commit_sha': tested,
+        'base': {'ref': 'main', 'repo': {'full_name': 'owner/repo'}},
+        'user': {'login': 'dependabot[bot]'}, 'title': 'Bump ws from 8.21.3 to 8.23.2',
+        'number': 43,
+    }]]))
+    subprocess.run([sys.executable, str(ROOT / 'scripts/release_version.py'), '--repo', str(repo),
+                    '--tested-sha', tested, '--merged-prs', str(metadata), '--repository', 'owner/repo',
+                    '--commit'], check=True, capture_output=True)
+    notes = release_notes((repo / 'CHANGELOG.md').read_text(), '1.2.0')
+    assert '* New capabilities.' in notes
+    assert '* Bump ws from 8.21.3 to 8.23.2 (#43)' in notes

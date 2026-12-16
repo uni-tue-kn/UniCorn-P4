@@ -1,7 +1,7 @@
 name: Propose nightly dependency updates for release
 
 # Once a month, bring nightly up to date with main and open a pull request
-# nightly -> main. Merging it publishes a minor release (see release.yml).
+# nightly -> main. Merging it publishes a patch release (see release.yml).
 on:
   schedule:
     - cron: '0 6 1 * *'
@@ -68,7 +68,7 @@ jobs:
             cat > "$RUNNER_TEMP/body.md" <<'EOF'
           Monthly promotion of the Dependabot updates that passed CI on `nightly`.
 
-          Merging this pull request publishes a **minor release**. Its changelog lists
+          Merging this pull request publishes a **patch release**. Its changelog lists
           every Dependabot update included at merge time.
 
           Prefer **Create a merge commit** so nightly and main keep a shared history.

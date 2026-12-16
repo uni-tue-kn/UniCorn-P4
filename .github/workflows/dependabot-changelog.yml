@@ -1,0 +1,62 @@
+name: Record nightly dependency updates
+
+on:
+  push:
+    branches: [nightly]
+    paths-ignore: [CHANGELOG.md]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+# Reconcile all outstanding merges so simultaneous updates cannot lose an entry.
+concurrency:
+  group: unicorn-nightly-changelog
+  cancel-in-progress: false
+
+jobs:
+  changelog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      HAS_APP: ${{ secrets.RELEASE_APP_ID != '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Create repository-scoped release app token
+        id: app-token
+        if: env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: nightly
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token || github.token }}
+      - name: Record merged Dependabot versions under Unreleased
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            git fetch origin nightly main
+            git switch --detach origin/nightly
+            # Bring in the previous release heading before starting a new section.
+            git merge --no-edit origin/main
+            git rev-list origin/main..HEAD > "$RUNNER_TEMP/promoted-commits.txt"
+            gh pr list -R "$GITHUB_REPOSITORY" --base nightly --state merged --author app/dependabot \
+              --limit 300 --json number,title,body,mergeCommit > "$RUNNER_TEMP/dependency-prs.json"
+            python3 scripts/release_changelog.py \
+              --dependency-prs "$RUNNER_TEMP/dependency-prs.json" \
+              --promoted-commits "$RUNNER_TEMP/promoted-commits.txt"
+            if git diff --quiet -- CHANGELOG.md; then
+              exit 0
+            fi
+            git commit -m 'Record dependency updates in the changelog' -- CHANGELOG.md
+            if git push origin HEAD:nightly; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          exit 1

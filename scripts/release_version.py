@@ -11,16 +11,12 @@ import re
 import subprocess
 
 if __package__:
-    from .release_changelog import add_unreleased_entries, dependency_entries, promote_changelog
+    from .release_changelog import add_unreleased_entries, dependency_entries, dependency_bullets, promote_changelog
 else:
-    from release_changelog import add_unreleased_entries, dependency_entries, promote_changelog
+    from release_changelog import add_unreleased_entries, dependency_entries, dependency_bullets, promote_changelog
 
 VERSION_PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?")
 RELEASE_FILES = {"VERSION", "frontend/package.json", "frontend/package-lock.json", "CHANGELOG.md"}
-
-
-# Monthly dependency promotions from this branch are released as minor versions.
-NIGHTLY_BRANCH = "nightly"
 
 
 def next_version(current, bump="patch"):
@@ -47,14 +43,6 @@ def _merged_into_main(pages, repository, sha):
 
 def eligible_merge(pages, repository, sha):
     return bool(_merged_into_main(pages, repository, sha))
-
-
-def release_bump(pages, repository, sha):
-    head = lambda pr: pr.get("head") or {}
-    nightly = any(head(pr).get("ref") == NIGHTLY_BRANCH
-                  and (head(pr).get("repo") or {}).get("full_name") == repository
-                  for pr in _merged_into_main(pages, repository, sha))
-    return "minor" if nightly else "patch"
 
 
 def git(repo, *arguments):
@@ -147,12 +135,14 @@ def main():
     if pages is not None and not eligible_merge(pages, args.repository, args.tested_sha):
         result = {"ready": "false", "reason": "tested commit is not an associated merged PR on main"}
     else:
-        bump = release_bump(pages, args.repository, args.tested_sha) if pages is not None else "patch"
         updates = []
-        if bump == "minor" and args.dependency_prs and args.promoted_commits:
+        if args.dependency_prs and args.promoted_commits:
             updates = dependency_entries(json.loads(args.dependency_prs.read_text()),
                                          args.promoted_commits.read_text().split())
-        result = {**prepare(args.repo, args.tested_sha, args.commit, bump, updates), "bump": bump}
+        for pr in _merged_into_main(pages or [], args.repository, args.tested_sha):
+            if (pr.get("user") or {}).get("login") == "dependabot[bot]":
+                updates.extend(dependency_bullets(pr))
+        result = {**prepare(args.repo, args.tested_sha, args.commit, dependency_updates=updates), "bump": "patch"}
     if args.output:
         with args.output.open("a") as destination:
             destination.write("".join(f"{key}={value}\n" for key, value in result.items()))

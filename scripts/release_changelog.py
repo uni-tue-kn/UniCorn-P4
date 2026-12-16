@@ -1,5 +1,6 @@
 """Promote changelog headings and extract the notes for one stable release."""
 import argparse
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 import re
@@ -73,12 +74,22 @@ def add_unreleased_entries(text, section, entries):
     return text[:body] + content + text[end:]
 
 
+def dependency_bullets(pr):
+    """Expand grouped Dependabot updates, falling back to the title for other formats."""
+    changes = re.findall(r"^Updates `([@a-zA-Z0-9_./-]+)` from ([^\s`]+) to ([^\s`]+)\r?$",
+                         pr.get("body") or "", re.M)
+    suffix = f" (#{pr['number']})"
+    return [f"* Bump `{name}` from {old} to {new}{suffix}" for name, old, new in changes] or [
+        f"* {pr['title'].strip()}{suffix}"]
+
+
 def dependency_entries(merged_prs, promoted_commits):
     """Changelog bullets for Dependabot PRs whose merge commits are being promoted."""
     promoted = set(promoted_commits)
-    return [f"* {pr['title'].strip()} (#{pr['number']})"
+    return [bullet
             for pr in sorted(merged_prs, key=lambda pr: pr['number'])
-            if (pr.get('mergeCommit') or {}).get('oid') in promoted]
+            if (pr.get('mergeCommit') or {}).get('oid') in promoted
+            for bullet in dependency_bullets(pr)]
 
 
 def release_notes(text, version):
@@ -115,10 +126,19 @@ Open **http://localhost:3000**. Images are downloaded automatically.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--changelog', type=Path, default=Path('CHANGELOG.md'))
-    parser.add_argument('--version', required=True)
-    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--dependency-prs', type=Path)
+    parser.add_argument('--promoted-commits', type=Path)
+    parser.add_argument('--version')
+    parser.add_argument('--output', type=Path)
     args = parser.parse_args()
-    args.output.write_text(release_document(args.changelog.read_text(), args.version))
+    if args.dependency_prs and args.promoted_commits:
+        entries = dependency_entries(json.loads(args.dependency_prs.read_text()),
+                                     args.promoted_commits.read_text().split())
+        args.changelog.write_text(add_unreleased_entries(args.changelog.read_text(), 'Dependencies', entries))
+    elif args.version and args.output:
+        args.output.write_text(release_document(args.changelog.read_text(), args.version))
+    else:
+        parser.error('Supply --version and --output or --dependency-prs and --promoted-commits')
 
 
 if __name__ == '__main__':

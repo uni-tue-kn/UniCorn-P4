@@ -146,8 +146,9 @@ to push version commits/tags. Optional Tofino images have a separate
 Dependabot proposes weekly version updates against the `nightly` branch. Each
 update is merged into `nightly` once its full CI run passes. On the 1st of every
 month, a workflow merges `main` into `nightly` and opens a `nightly` → `main` pull
-request. Merging it releases a minor version (other PRs release a patch version)
-with the included Dependabot updates in the changelog. Security updates target
+request. CI records merged updates under `Unreleased` in `CHANGELOG.md` on
+`nightly`, including individual package versions for grouped updates. Merging
+the PR publishes a patch release, just like other PRs into `main`. Security updates target
 `main` directly and are reviewed by hand.
 
 Merging workflow-file changes (GitHub Actions updates, or syncing `main` changes to
