@@ -6,6 +6,7 @@
 
 * Bump `@playwright/test` from 1.66.0 to 1.66.1 (#44)
 * Bump `react-router-dom` from 7.18.7 to 7.18.8 (#46)
+* Bump `nginx` from 1.31.10-alpine to 1.31.11-alpine (#45)
 
 ## 1.4.2 — 2026-12-16
 
