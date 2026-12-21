@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Dependencies
+
+* Bump `@playwright/test` from 1.66.0 to 1.66.1 (#44)
+
 ## 1.4.2 — 2026-12-16
 
 ### Changed
