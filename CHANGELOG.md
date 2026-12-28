@@ -7,6 +7,11 @@
 * Bump `@playwright/test` from 1.66.0 to 1.66.1 (#44)
 * Bump `react-router-dom` from 7.18.7 to 7.18.8 (#46)
 * Bump `nginx` from 1.31.10-alpine to 1.31.11-alpine (#45)
+* Bump `axios` from 1.22.0 to 1.23.0 (#48)
+* Bump `ip-num` from 1.6.2 to 1.6.3 (#48)
+* Bump `@vitejs/plugin-react` from 6.3.1 to 6.4.0 (#48)
+* Bump `globals` from 17.15.0 to 17.15.1 (#48)
+* Bump `vite` from 8.4.4 to 8.4.6 (#48)
 
 ## 1.4.2 — 2026-12-16
 
