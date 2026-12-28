@@ -12,6 +12,7 @@
 * Bump `@vitejs/plugin-react` from 6.3.1 to 6.4.0 (#48)
 * Bump `globals` from 17.15.0 to 17.15.1 (#48)
 * Bump `vite` from 8.4.4 to 8.4.6 (#48)
+* Bump `protobuf` from 7.37.0 to 7.37.1 (#47)
 
 ## 1.4.2 — 2026-12-16
 
